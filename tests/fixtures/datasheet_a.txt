@@ -1,0 +1,38 @@
+ACME Motion XR-200 Servo Drive
+Technical Datasheet - Revision C
+
+Overview
+The XR-200 is a compact three-phase servo drive for pick-and-place
+machines, conveyors, and small CNC axes. It supports position, velocity,
+and torque control modes and is designed for panel mounting.
+
+Specifications
+Input voltage: 24 VDC
+Rated output current: 6.5 A
+Peak current: 12 A
+Rated power: 1.5 kW
+Continuous torque: 4.8 Nm
+Maximum speed: 3,000 rpm
+Encoder frequency: 4 MHz
+Operating temperature: -10 to 50 °C
+Storage temperature: -40 to 85 °C
+Maximum pressure at inlet: 10 bar
+Weight: 1.2 kg
+Dimensions: 180 x 120 x 60 mm
+Battery backup: 850 mAh
+
+Wiring
+Connect the 24 VDC supply to terminals L+ and M-.
+Motor phases U, V, and W must use shielded cable.
+
+Installation
+Mount the drive vertically on a DIN rail with at least 50 mm clearance.
+Keep signal cables away from the motor phases.
+
+Maintenance
+Inspect the cooling fan every 2,000 hours and replace if worn.
+Clean the heatsink when the ambient temperature exceeds 40 °C.
+
+Troubleshooting
+Error code E-204 indicates overvoltage at the DC bus.
+Error code E-117 indicates a lost encoder signal.

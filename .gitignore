@@ -1,0 +1,19 @@
+# data artifacts (see data/README.md)
+data/*
+!data/README.md
+
+# python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# node (for the planned demo app)
+node_modules/
+
+# env
+.env

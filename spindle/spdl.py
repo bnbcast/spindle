@@ -30,7 +30,7 @@ from pathlib import Path
 from . import config
 from .extract import extract_sections
 from .store import Store
-from .util import JsonlWriter, collapse_ws, read_json, write_json
+from .util import JsonlWriter, collapse_ws, read_json_any, write_json
 
 FORMAT_NAME = "spindle/1"
 HEADER = "#!spindle v1"
@@ -162,7 +162,7 @@ def format_all(
     try:
         with JsonlWriter(config.PROCESSED / "spdl.index.jsonl") as index:
             for sha, _entry in ledger:
-                parsed = read_json(config.PARSED / f"{sha}.json")
+                parsed = read_json_any(config.parsed_path(sha))
                 if not parsed:
                     continue
                 out_path = out_dir / f"{sha[:16]}.spdl"

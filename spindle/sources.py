@@ -15,6 +15,7 @@ Manifest entries are JSONL, one object per document origin, matching
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlencode
@@ -29,10 +30,18 @@ ARCHIVE_BASE = "https://archive.org"
 DEFAULT_ARCHIVE_COLLECTION = "nasa_techdocs"
 
 
-def _get_json(url: str, timeout: int = 30) -> Any:
+def _get_json(url: str, timeout: int = 30, attempts: int = 3) -> Any:
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urlopen(request, timeout=timeout) as response:
-        return json.load(response)
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return json.load(response)
+        except Exception as exc:  # network flakes are common; back off and retry
+            last_error = exc
+            if attempt + 1 < attempts:
+                time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"request failed after {attempts} attempts: {url}: {last_error}")
 
 
 def _entry(

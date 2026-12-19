@@ -28,7 +28,7 @@ from pathlib import Path
 from . import config
 from .extract import extract_sections
 from .store import Store
-from .util import JsonlWriter, read_json, read_jsonl, write_json, write_jsonl
+from .util import JsonlWriter, read_json_any, read_jsonl, write_json, write_jsonl
 
 SHARD_DOCS = 5000
 
@@ -108,8 +108,8 @@ def pack(
     docs_in_shard = 0
     try:
         for sha, split in entries:
-            parsed_path = config.PARSED / f"{sha}.json"
-            parsed = read_json(parsed_path)
+            parsed_path = config.parsed_path(sha)
+            parsed = read_json_any(parsed_path)
             if not parsed:
                 stats["skipped"] += 1
                 continue

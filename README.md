@@ -14,6 +14,8 @@ explain every artifact, and zero heavyweight dependencies.
 manifest -> collect -> raw store (sha256) -> parse -> normalize -> extract -> build
                             |                                             |
                         ledger.jsonl                               corpus / specs / cards
+                                                                          |
+                                                              format (SPDL) -> pack (gzip shards)
 ```
 
 - **Rights-safe intake**: every document carries a license from an allowlist
@@ -37,6 +39,14 @@ python scripts/seed-demo.py
 python -m spindle pipeline --manifest data/manifests/demo.jsonl
 ```
 
+Collect from rights-safe public sources (NASA NTRS, DOE OSTI, Internet Archive
+government collections):
+
+```bash
+python -m spindle discover --source ntrs --query "servo drive" --limit 50 --out data/manifests/ntrs.jsonl
+python -m spindle collect --manifest data/manifests/ntrs.jsonl
+```
+
 Or step by step:
 
 ```bash
@@ -44,8 +54,15 @@ python -m spindle collect --manifest data/manifests/demo.jsonl
 python -m spindle parse
 python -m spindle extract
 python -m spindle build --min-chars 100
+python -m spindle format --combine
+python -m spindle pack
 python -m spindle report
 ```
+
+Disk footprint: `format` rewrites documents as SPDL text, and `pack` writes
+compact JSON into gzip shards. The corpus text compresses 3-6x; the raw PDFs
+(usually 100x+ larger) can be pruned with `parse --prune-raw` once a parse is
+verified, since the ledger keeps the origin and hash for re-fetching.
 
 Drop your own documents in `data/inbox/` and run `python -m spindle inbox`.
 
@@ -57,8 +74,8 @@ PDF support: `pip install ".[pdf]"`.
 python -m unittest discover -s tests -v
 ```
 
-29 tests: utilities, manifest validation, store, normalization, parser, dedupe,
-extraction, and an end-to-end pipeline run in a temp directory.
+35 tests: utilities, manifest validation, store, normalization, parser, dedupe,
+extraction, SPDL round-trip, and an end-to-end pipeline run in a temp directory.
 
 ## Architecture
 
@@ -67,12 +84,16 @@ extraction, and an end-to-end pipeline run in a temp directory.
 | `spindle/config.py` | Data directory layout (`SPINDLE_DATA_DIR` override) |
 | `spindle/manifest.py` | Manifest validation + license allowlist |
 | `spindle/collect.py` | Fetch local/remote origins into the store |
+| `spindle/sources.py` | Discover documents from public APIs into manifests |
 | `spindle/store.py` | Content-addressed raw store + provenance ledger |
 | `spindle/parse.py` | PDF/HTML/text parsing with page maps |
 | `spindle/normalize.py` | Text normalization + quality filters |
 | `spindle/extract.py` | Spec + section extraction |
 | `spindle/dedupe.py` | Bottom-k MinHash near-duplicate clustering |
 | `spindle/build.py` | Corpus, splits, and stats |
+| `spindle/spdl.py` | SPDL format (our line-oriented document format) |
+| `spindle/pack.py` | Compact JSON records in reproducible gzip shards |
+| `spindle/sources.py` | Discover public-domain documents from NTRS/OSTI/archive.org |
 | `spindle/report.py` | Human-readable summary |
 | `spindle/cli.py` | `python -m spindle ...` |
 | `docs/` | [Plan](docs/PLAN.md), [data policy](docs/DATA.md), [schema](docs/SCHEMA.md) |

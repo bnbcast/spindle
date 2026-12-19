@@ -10,6 +10,8 @@ Roadmap for Spindle (working title): a manufacturing corpus, extraction, and mod
 - [x] Quality filter and near-duplicate clustering
 - [x] Spec + section extraction into JSONL
 - [x] Corpus builder with cluster-disjoint train/val/test splits
+- [x] SPDL document format (round-trippable) and compact gzip shards
+- [x] Discovery from rights-safe public APIs (NTRS, OSTI, archive.org)
 - [x] Zero-dependency test suite
 
 ## Phase 1 - seed corpus

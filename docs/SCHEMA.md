@@ -93,3 +93,43 @@ Section-level slices, the unit used for training and retrieval.
 
 Aggregate counts (documents, pages, tokens, licenses, sources, splits,
 rejection reasons) written by `spindle build`.
+
+## SPDL - `data/processed/spdl/<id>.spdl`
+
+Our line-oriented document format (`spindle/spdl.py`). Round-trippable:
+`render_document` and `parse_document` are inverse operations, and body lines
+that look structural (`#!`, `@`, `$$`, `\`) are escaped losslessly.
+
+```
+#!spindle v1
+@id 6ea8ab95a16b92f0
+@sha256 6ea8ab95...
+@title datasheet_a.txt
+@source fixtures
+@license internal
+@kind text
+@chars 1129
+@sections 7
+$$ section=specifications pages=1-1
+Input voltage: 24 VDC
+#!end
+```
+
+`format --combine` also writes every document concatenated to
+`data/processed/corpus.spdl` (each document still starts with `#!spindle v1`
+and ends with `#!end`).
+
+## Packed shards - `data/processed/packed/`
+
+The disk-efficient form. Shards are gzip members with `mtime=0` (reproducible
+bytes); each line is a compact record with short keys and arrays:
+
+```json
+{"v":1,"id":"6ea8ab95a16b92f0","sha":"6ea8...","src":"fixtures","lic":"internal",
+ "t":"datasheet_a.txt","sp":"train",
+ "s":[["specifications",1,1,"Input voltage: 24 VDC\n..."]]}
+```
+
+Index: `index.jsonl` (`id`, `sha`, `shard`). Stats: `stats.json`
+(text/parsed/packed bytes and compression ratios).
+

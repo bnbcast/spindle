@@ -50,9 +50,14 @@ not download speed. Start with 1k, prove the pipeline, then scale.
 data/
   inbox/          local drops (own data)
   manifests/      JSONL manifests, one entry per origin
-  raw/<aa>/<sha>  content-addressed documents
-  parsed/<sha>.json
+  raw/<aa>/<sha>  content-addressed documents (a cache; prunable)
+  parsed/<sha>.json.gz  parsed text + page map (durable, gzipped)
   processed/      corpus / specs / cards / stats
   quarantine/     rejected or failed items with reasons
   ledger.jsonl    provenance ledger
 ```
+
+The raw store is a cache, not the archive: `spindle parse --prune-raw` deletes a
+source file after its text has been parsed successfully. Provenance stays in the
+ledger, and the origin can always be re-fetched. Parsed text is gzipped (~5-10x
+smaller than plain JSON), so 1M documents cost tens of GB instead of terabytes.

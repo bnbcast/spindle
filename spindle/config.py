@@ -28,3 +28,13 @@ DIRS = (INBOX, RAW, MANIFESTS, PARSED, PROCESSED, QUARANTINE, EVALS)
 def ensure_dirs() -> None:
     for path in DIRS:
         path.mkdir(parents=True, exist_ok=True)
+
+
+def parsed_path(sha: str) -> Path:
+    """Existing parsed artifact for a document (gzip preferred over legacy JSON)."""
+    gz = PARSED / f"{sha}.json.gz"
+    return gz if gz.exists() else PARSED / f"{sha}.json"
+
+
+def new_parsed_path(sha: str) -> Path:
+    return PARSED / f"{sha}.json.gz"

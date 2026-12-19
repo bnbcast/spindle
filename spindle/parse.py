@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 from . import config
 from .normalize import normalize_text
 from .store import Store
-from .util import append_jsonl, now_iso, write_json
+from .util import append_jsonl, now_iso, write_json_gz
 
 
 class ParseError(RuntimeError):
@@ -90,14 +90,20 @@ def parse_bytes(data: bytes, kind: str, name: str = "") -> dict:
     }
 
 
-def parse_all(*, limit: int | None = None, force: bool = False, store: Store | None = None) -> dict:
+def parse_all(
+    *,
+    limit: int | None = None,
+    force: bool = False,
+    prune_raw: bool = False,
+    store: Store | None = None,
+) -> dict:
     store = store or Store()
-    stats = {"parsed": 0, "skipped": 0, "failed": 0}
+    stats = {"parsed": 0, "skipped": 0, "failed": 0, "pruned": 0}
     ledger = sorted(store.ledger.items())
     if limit is not None:
         ledger = ledger[:limit]
     for sha, entry in ledger:
-        out = config.PARSED / f"{sha}.json"
+        out = config.parsed_path(sha)
         if out.exists() and not force:
             stats["skipped"] += 1
             continue
@@ -122,8 +128,13 @@ def parse_all(*, limit: int | None = None, force: bool = False, store: Store | N
                     "parsed_at": now_iso(),
                 }
             )
-            write_json(out, record)
+            write_json_gz(config.new_parsed_path(sha), record)
             stats["parsed"] += 1
+            if prune_raw:
+                # Raw bytes are a cache; provenance stays in the ledger and the
+                # parsed text is the durable artifact. Origin can be re-fetched.
+                raw.unlink(missing_ok=True)
+                stats["pruned"] += 1
         except Exception as exc:
             stats["failed"] += 1
             append_jsonl(
@@ -132,6 +143,7 @@ def parse_all(*, limit: int | None = None, force: bool = False, store: Store | N
             )
             print(f"[fail] {sha[:12]}: {exc}")
     print(
-        f"parse: {stats['parsed']} parsed, {stats['skipped']} cached, {stats['failed']} failed"
+        f"parse: {stats['parsed']} parsed, {stats['skipped']} cached, "
+        f"{stats['failed']} failed, {stats['pruned']} raw pruned"
     )
     return stats

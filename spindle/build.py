@@ -7,7 +7,7 @@ from .dedupe import plan_duplicates
 from .normalize import quality, quality_issues
 from .records import corpus_record
 from .store import Store
-from .util import now_iso, read_json, write_json, write_jsonl
+from .util import now_iso, read_json_any, write_json, write_jsonl
 
 
 def _split_for(cluster: str) -> str:
@@ -23,7 +23,7 @@ def build(*, min_chars: int = 500, store: Store | None = None) -> dict:
     rejected: dict[str, str] = {}
 
     for sha, entry in sorted(store.ledger.items()):
-        parsed = read_json(config.PARSED / f"{sha}.json")
+        parsed = read_json_any(config.parsed_path(sha))
         if not parsed:
             rejected[sha] = "not_parsed"
             continue

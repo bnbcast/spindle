@@ -13,7 +13,7 @@ import re
 from . import config
 from .records import card_record, spec_record
 from .store import Store
-from .util import JsonlWriter, collapse_ws, read_json, write_json
+from .util import JsonlWriter, collapse_ws, read_json_any, write_json
 
 MAX_CARD_CHARS = 6000
 MAX_CONTEXT = 80
@@ -75,8 +75,8 @@ _NUM_SIGNED = rf"[{_SIGN}]?{_NUM}"
 _UNIT_ALT = "|".join(re.escape(unit) for unit in sorted(UNIT_MAP, key=len, reverse=True))
 _SPEC_RE = re.compile(
     rf"(?P<low>{_NUM_SIGNED})"
-    rf"(?:\s*(?:to|through|\.\.\.?|[-–−~])\s*(?P<high>{_NUM_SIGNED})\s*)?"
-    rf"(?P<unit>{_UNIT_ALT})(?![A-Za-z0-9])"
+    rf"(?:\s*(?:to|through|\.\.\.?|[-–−~])\s*(?P<high>{_NUM_SIGNED}))?"
+    rf"\s*(?P<unit>{_UNIT_ALT})(?![A-Za-z0-9])"
 )
 
 SECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -149,6 +149,8 @@ def _heading_section(line: str) -> str | None:
     stripped = line.strip().strip(":").strip()
     if not stripped or len(stripped) > _HEADING_MAX:
         return None
+    if stripped.endswith((".", ";", ",")) or len(stripped.split()) > 8:
+        return None  # prose such as "Error code E-204 indicates ..." is content, not a heading
     for section, pattern in SECTION_PATTERNS:
         if pattern.match(stripped):
             return section
@@ -206,7 +208,7 @@ def extract_all(*, limit: int | None = None, store: Store | None = None) -> dict
         JsonlWriter(config.PROCESSED / "cards.jsonl") as cards_out,
     ):
         for sha, _entry in ledger:
-            parsed = read_json(config.PARSED / f"{sha}.json")
+            parsed = read_json_any(config.parsed_path(sha))
             if not parsed:
                 continue
             try:

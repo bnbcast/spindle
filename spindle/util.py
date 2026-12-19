@@ -113,6 +113,32 @@ def read_json(path: str | Path, default: Any = None) -> Any:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def read_json_any(path: str | Path, default: Any = None) -> Any:
+    """Read a JSON file, transparently handling gzip (.json.gz)."""
+    p = Path(path)
+    if not p.exists():
+        return default
+    if p.suffix == ".gz":
+        import gzip
+
+        with gzip.open(p, "rt", encoding="utf-8") as fh:
+            return json.load(fh)
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def write_json_gz(path: str | Path, obj: Any) -> None:
+    """Write JSON as gzip, atomically. ~5-10x smaller than plain JSON."""
+    import gzip
+
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    payload = json.dumps(obj, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    with gzip.open(tmp, "wb") as fh:
+        fh.write(payload)
+    os.replace(tmp, p)
+
+
 def write_json(path: str | Path, obj: Any) -> None:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)

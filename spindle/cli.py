@@ -14,6 +14,7 @@ from .report import report
 from .sources import discover
 from .spdl import format_all
 from .store import Store
+from .tune import build_eval, build_sft
 from .util import write_jsonl
 
 
@@ -65,6 +66,14 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int)
     p.add_argument("--shard-docs", type=int, default=5000)
 
+    p = sub.add_parser("make-eval", help="build the manufacturing eval from held-out docs")
+    p.add_argument("--per-task", type=int, default=40)
+    p.add_argument("--seed", type=int, default=13)
+
+    p = sub.add_parser("make-sft", help="build SFT pairs from train-split docs")
+    p.add_argument("--max-pairs", type=int, default=4000)
+    p.add_argument("--seed", type=int, default=13)
+
     p = sub.add_parser("report", help="print corpus stats")
     p.add_argument("--json", action="store_true")
 
@@ -113,6 +122,10 @@ def main(argv: list[str] | None = None) -> int:
         format_all(limit=args.limit, force=args.force, combine=args.combine)
     elif args.command == "pack":
         pack(limit=args.limit, shard_docs=args.shard_docs)
+    elif args.command == "make-eval":
+        build_eval(per_task=args.per_task, seed=args.seed)
+    elif args.command == "make-sft":
+        build_sft(max_pairs=args.max_pairs, seed=args.seed)
     elif args.command == "report":
         report(as_json=args.json)
     elif args.command == "pipeline":

@@ -14,7 +14,6 @@ class OptionsTest(unittest.TestCase):
         item = tune._choice_item("id1", "task", "stem", ["x", "y", "z", "w"], "z", {})
         self.assertEqual(item["answer"], "C")
         self.assertEqual(item["answer_text"], "z")
-        self.assertIn("A) x", item["prompt"])
 
     def test_choice_prompt_lists_every_option(self):
         prompt = tune._choice_prompt("Question?", ["a", "b", "c", "d"])

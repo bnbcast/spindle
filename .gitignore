@@ -2,6 +2,9 @@
 data/*
 !data/README.md
 
+# model weights and adapters (regenerate with training/train_lora.py)
+models/
+
 # python
 .venv/
 __pycache__/

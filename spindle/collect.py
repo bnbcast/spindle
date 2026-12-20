@@ -76,68 +76,95 @@ def _local_path(origin: str) -> Path:
     return Path(origin)
 
 
+def _acquire_lock(data_dir: Path) -> tuple[int, Path]:
+    """Prevent two collectors from interleaving ledger writes."""
+    lock_path = data_dir / ".collect.lock"
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError as exc:
+        raise CollectError(
+            f"another collect is running (lock: {lock_path}); "
+            "delete the lock file if the process died"
+        ) from exc
+    os.write(fd, str(os.getpid()).encode("ascii"))
+    return fd, lock_path
+
+
 def collect(
     manifest_path: str | Path,
     *,
     limit: int | None = None,
+    offset: int = 0,
+    timeout: int = 30,
     dry_run: bool = False,
     delay: float = 0.5,
     ignore_robots: bool = False,
     store: Store | None = None,
 ) -> dict:
     entries = load_manifest(manifest_path)
+    if offset:
+        entries = entries[offset:]
     if limit is not None:
         entries = entries[:limit]
     store = store or Store()
+    lock_fd: int | None = None
+    lock_path: Path | None = None
+    if not dry_run:
+        lock_fd, lock_path = _acquire_lock(store.data_dir)
     stats = {"collected": 0, "skipped": 0, "failed": 0}
-    for entry in entries:
-        origin = entry["origin"]
-        try:
-            is_remote = origin.startswith(("http://", "https://"))
-            if is_remote:
-                if not ignore_robots and not _robots_allowed(origin):
-                    raise CollectError(f"robots.txt disallows fetching {origin}")
-                if dry_run:
-                    print(f"[dry-run] fetch {origin}")
-                    stats["collected"] += 1
-                    continue
-                data, ctype = fetch_url(origin)
-                kind = kind_for(entry["kind"], ctype=ctype, name=origin)
-            else:
-                path = _local_path(origin)
-                if not path.is_file():
-                    raise CollectError(f"not a file: {path}")
-                if dry_run:
-                    print(f"[dry-run] read {path}")
-                    stats["collected"] += 1
-                    continue
-                data = path.read_bytes()
-                kind = kind_for(entry["kind"], name=str(path))
+    try:
+        for entry in entries:
+            origin = entry["origin"]
+            try:
+                is_remote = origin.startswith(("http://", "https://"))
+                if is_remote:
+                    if not ignore_robots and not _robots_allowed(origin):
+                        raise CollectError(f"robots.txt disallows fetching {origin}")
+                    if dry_run:
+                        print(f"[dry-run] fetch {origin}")
+                        stats["collected"] += 1
+                        continue
+                    data, ctype = fetch_url(origin, timeout=timeout)
+                    kind = kind_for(entry["kind"], ctype=ctype, name=origin)
+                else:
+                    path = _local_path(origin)
+                    if not path.is_file():
+                        raise CollectError(f"not a file: {path}")
+                    if dry_run:
+                        print(f"[dry-run] read {path}")
+                        stats["collected"] += 1
+                        continue
+                    data = path.read_bytes()
+                    kind = kind_for(entry["kind"], name=str(path))
 
-            sha, _, existed = store.put_bytes(
-                data,
-                kind,
-                origin=origin,
-                license=entry["license"],
-                source=entry["source"],
-                title=entry["title"] or Path(urlparse(origin).path).name or origin,
-                tags=entry["tags"],
-            )
-            if existed:
-                stats["skipped"] += 1
-                print(f"[skip] {sha[:12]} {origin}")
-            else:
-                stats["collected"] += 1
-                print(f"[ok]   {sha[:12]} {origin}")
-        except Exception as exc:  # quarantine and keep going
-            stats["failed"] += 1
-            append_jsonl(
-                config.QUARANTINE / "collect-errors.jsonl",
-                {"origin": origin, "error": str(exc), "at": now_iso()},
-            )
-            print(f"[fail] {origin}: {exc}")
-        if not dry_run and origin.startswith(("http://", "https://")) and delay:
-            time.sleep(delay)
+                sha, _, existed = store.put_bytes(
+                    data,
+                    kind,
+                    origin=origin,
+                    license=entry["license"],
+                    source=entry["source"],
+                    title=entry["title"] or Path(urlparse(origin).path).name or origin,
+                    tags=entry["tags"],
+                )
+                if existed:
+                    stats["skipped"] += 1
+                    print(f"[skip] {sha[:12]} {origin}")
+                else:
+                    stats["collected"] += 1
+                    print(f"[ok]   {sha[:12]} {origin}")
+            except Exception as exc:  # quarantine and keep going
+                stats["failed"] += 1
+                append_jsonl(
+                    config.QUARANTINE / "collect-errors.jsonl",
+                    {"origin": origin, "error": str(exc), "at": now_iso()},
+                )
+                print(f"[fail] {origin}: {exc}")
+            if not dry_run and origin.startswith(("http://", "https://")) and delay:
+                time.sleep(delay)
+    finally:
+        if lock_fd is not None and lock_path is not None:
+            os.close(lock_fd)
+            lock_path.unlink(missing_ok=True)
     print(
         f"collect: {stats['collected']} new, {stats['skipped']} existing, "
         f"{stats['failed']} failed"

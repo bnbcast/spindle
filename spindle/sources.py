@@ -154,6 +154,7 @@ def discover(
     *,
     collection: str = DEFAULT_ARCHIVE_COLLECTION,
     text_only: bool = False,
+    offset: int = 0,
 ) -> list[dict]:
     """Aggregate one source across queries, deduplicated by origin."""
     entries: list[dict] = []
@@ -164,7 +165,7 @@ def discover(
         elif source == "osti":
             found = discover_osti(query, limit)
         elif source == "archive":
-            found = discover_archive(collection, limit, text_only=text_only)
+            found = discover_archive(collection, limit, text_only=text_only, offset=offset)
         else:
             raise ValueError(f"unknown source: {source!r}")
         for entry in found:
@@ -181,11 +182,13 @@ def discover_archive(
     *,
     text_only: bool = False,
     max_bytes: int = 100 * 1024 * 1024,
+    offset: int = 0,
 ) -> Iterator[dict]:
     """US-government Internet Archive collections; PDF or extracted text."""
     rows = min(100, max(1, limit))
     page = 1
     emitted = 0
+    skipped = 0
     while emitted < limit:
         query = f"collection:{collection} AND mediatype:texts"
         url = f"{ARCHIVE_BASE}/advancedsearch.php?" + urlencode(
@@ -194,6 +197,7 @@ def discover_archive(
                 "fl[]": ["identifier", "title"],
                 "rows": rows,
                 "page": page,
+                "sort[]": "identifier asc",
                 "output": "json",
             },
             doseq=True,
@@ -218,6 +222,9 @@ def discover_archive(
         for item in docs:
             if emitted >= limit:
                 return
+            if skipped < offset:
+                skipped += 1
+                continue
             identifier = item.get("identifier")
             if not identifier:
                 continue

@@ -31,12 +31,15 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--query", action="append", default=[], help="search query (repeatable)")
     p.add_argument("--collection", default="nasa_techdocs", help="archive.org collection")
     p.add_argument("--limit", type=int, default=100, help="documents per query")
+    p.add_argument("--offset", type=int, default=0, help="skip N items (archive paging)")
     p.add_argument("--out", required=True, help="manifest JSONL to write")
     p.add_argument("--text", action="store_true", help="archive: fetch extracted text, not PDF")
 
     p = sub.add_parser("collect", help="fetch documents listed in a manifest")
     p.add_argument("--manifest", required=True, help="JSONL manifest path")
     p.add_argument("--limit", type=int)
+    p.add_argument("--offset", type=int, default=0, help="skip the first N manifest entries")
+    p.add_argument("--timeout", type=int, default=30, help="per-request timeout in seconds")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--delay", type=float, default=0.5, help="seconds between remote fetches")
     p.add_argument("--ignore-robots", action="store_true")
@@ -111,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             args.limit,
             collection=args.collection,
             text_only=args.text,
+            offset=args.offset,
         )
         count = write_jsonl(args.out, entries)
         print(f"discover: {count} entries -> {args.out}")
@@ -118,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         collect(
             args.manifest,
             limit=args.limit,
+            offset=args.offset,
+            timeout=args.timeout,
             dry_run=args.dry_run,
             delay=args.delay,
             ignore_robots=args.ignore_robots,

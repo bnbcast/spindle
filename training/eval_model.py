@@ -23,15 +23,32 @@ def read_jsonl(path: str | Path) -> list[dict]:
         return [json.loads(line) for line in handle if line.strip()]
 
 
-def predict_letter(model, tokenizer, prompt: str, max_len: int = 1024) -> str:
-    inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=max_len)
-    with torch.no_grad():
+def format_prompt(tokenizer, prompt: str) -> str:
+    """Mirror the formatting used during training."""
+    if getattr(tokenizer, "chat_template", None):
+        return tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
+        )
+    return prompt + "\nAnswer: "
+
+
+def predict_letter(model, tokenizer, prompt: str, max_len: int = 256) -> str:
+    inputs = tokenizer(
+        format_prompt(tokenizer, prompt), return_tensors="pt", truncation=True, max_length=max_len
+    )
+    with torch.inference_mode():
         logits = model(**inputs).logits[0, -1]
     letter_ids = {}
     for letter in LETTERS:
-        ids = tokenizer.encode(" " + letter, add_special_tokens=False)
-        letter_ids[letter] = ids[-1]
-    return max(LETTERS, key=lambda letter: logits[letter_ids[letter]].item())
+        ids = set()
+        for variant in (letter, " " + letter):
+            tokens = tokenizer.encode(variant, add_special_tokens=False)
+            if tokens:
+                ids.add(tokens[-1])
+        letter_ids[letter] = ids
+    return max(
+        LETTERS, key=lambda letter: max(logits[token_id].item() for token_id in letter_ids[letter])
+    )
 
 
 def main() -> None:

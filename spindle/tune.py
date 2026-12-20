@@ -76,11 +76,17 @@ def _choice_item(item_id: str, task: str, prompt: str, options: list[str], answe
     }
 
 
-def build_eval(*, per_task: int = 40, seed: int = SEED) -> dict:
+def build_eval(
+    *,
+    per_task: int = 40,
+    seed: int = SEED,
+    split_names: tuple[str, ...] = ("val", "test"),
+    out_dir=None,
+) -> dict:
     """Write data/processed/eval/manufacturing.jsonl from held-out documents."""
     rng = random.Random(seed)
     splits = _corpus_splits()
-    held_out = {sha for sha, split in splits.items() if split in ("val", "test")}
+    held_out = {sha for sha, split in splits.items() if split in split_names}
 
     specs = [row for row in read_jsonl(config.PROCESSED / "specs.jsonl") if row.get("doc") in held_out]
     cards = [row for row in read_jsonl(config.PROCESSED / "cards.jsonl") if row.get("doc") in held_out]
@@ -161,7 +167,7 @@ def build_eval(*, per_task: int = 40, seed: int = SEED) -> dict:
             )
         )
 
-    out_dir = config.PROCESSED / "eval"
+    out_dir = out_dir or (config.PROCESSED / "eval")
     write_jsonl(out_dir / "manufacturing.jsonl", items)
     by_task: dict[str, int] = {}
     for item in items:
@@ -229,4 +235,24 @@ def build_sft(*, max_pairs: int = 4000, seed: int = SEED) -> dict:
     stats = {"pairs": len(pairs), "by_task": by_task, "train_docs": len(train_docs)}
     write_json(out_dir / "stats.json", stats)
     print(f"sft: {len(pairs)} pairs {by_task} from {len(train_docs)} train docs")
+    return stats
+
+
+def build_sft_mc(*, per_task: int = 100, seed: int = SEED) -> dict:
+    """SFT pairs in exactly the multiple-choice format used by the eval."""
+    source_dir = config.PROCESSED / "sft-mc-source"
+    build_eval(per_task=per_task, seed=seed, split_names=("train",), out_dir=source_dir)
+    items = list(read_jsonl(source_dir / "manufacturing.jsonl"))
+    pairs = [
+        {"task": item["task"], "prompt": item["prompt"], "response": item["answer"]}
+        for item in items
+    ]
+    out_dir = config.PROCESSED / "sft"
+    write_jsonl(out_dir / "train_mc.jsonl", pairs)
+    by_task: dict[str, int] = {}
+    for pair in pairs:
+        by_task[pair["task"]] = by_task.get(pair["task"], 0) + 1
+    stats = {"pairs": len(pairs), "by_task": by_task}
+    write_json(out_dir / "mc_stats.json", stats)
+    print(f"sft-mc: {len(pairs)} pairs {by_task}")
     return stats

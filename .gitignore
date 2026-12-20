@@ -2,9 +2,6 @@
 data/*
 !data/README.md
 
-# model weights and adapters (regenerate with training/train_lora.py)
-models/
-
 # python
 .venv/
 __pycache__/
@@ -18,8 +15,11 @@ build/
 # node (for the planned demo app)
 node_modules/
 
-# model artifacts
-models/
+# model artifacts (only the meaningful ones are tracked)
+models/*
+!models/head.pt
+!models/pythia-mc-lora2/
+!models/assistant-mc-lora/
 reports/
 
 # env

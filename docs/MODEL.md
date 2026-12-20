@@ -34,8 +34,14 @@ with the model running fully offline after the initial weight download.
 
 | Run | Model | Eval items | Accuracy | Date |
 | --- | --- | --- | --- | --- |
-| baseline | SmolLM2-135M-Instruct | - | - | - |
-| fine-tuned | + LoRA | - | - | - |
+| baseline | SmolLM2-135M-Instruct | 21 | 33.3% (7/21) | 2026-12-20 |
+| fine-tuned | + LoRA (200 pairs, free-form) | 21 | 33.3% (7/21) | 2026-12-20 |
+| baseline | SmolLM2-135M-Instruct | 200 | 29.0% (58/200) | 2026-12-20 |
+| fine-tuned | + LoRA (200 pairs, MC-format) | 200 | 29.5% (59/200) | 2026-12-20 |
+| baseline | Pythia-70M | 200 | 24.0% (48/200) | 2026-12-20 |
+| fine-tuned | Pythia-70M + LoRA (800 pairs, 3 epochs) | 200 | 25.0% (50/200) | 2026-12-20 |
+| fine-tuned | Pythia-70M + linear head | 200 | 27.5% (55/200) | 2026-12-20 |
+| fine-tuned | SmolLM2-135M + head (last/mean pooling) | 200 | pending | 2026-12-20 |
 
 Fill this in from `eval_model.py` output; keep the raw predictions in `reports/`.
 

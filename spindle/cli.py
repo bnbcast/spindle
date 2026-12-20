@@ -15,7 +15,7 @@ from .report import report
 from .sources import discover
 from .spdl import format_all
 from .store import Store
-from .tune import build_eval, build_sft
+from .tune import build_eval, build_sft, build_sft_mc
 from .util import write_jsonl
 
 
@@ -78,6 +78,10 @@ def make_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("make-sft", help="build SFT pairs from train-split docs")
     p.add_argument("--max-pairs", type=int, default=4000)
+    p.add_argument("--seed", type=int, default=13)
+
+    p = sub.add_parser("make-sft-mc", help="build SFT pairs in multiple-choice eval format")
+    p.add_argument("--per-task", type=int, default=100)
     p.add_argument("--seed", type=int, default=13)
 
     p = sub.add_parser("report", help="print corpus stats")
@@ -145,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
         build_eval(per_task=args.per_task, seed=args.seed)
     elif args.command == "make-sft":
         build_sft(max_pairs=args.max_pairs, seed=args.seed)
+    elif args.command == "make-sft-mc":
+        build_sft_mc(per_task=args.per_task, seed=args.seed)
     elif args.command == "report":
         report(as_json=args.json)
     elif args.command == "eval-gen":

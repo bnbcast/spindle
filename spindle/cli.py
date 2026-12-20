@@ -7,6 +7,7 @@ import argparse
 from . import __version__, config
 from .build import build
 from .collect import collect
+from .eval import generate_questions, score_predictions
 from .extract import extract_all
 from .pack import pack
 from .parse import parse_all
@@ -56,6 +57,8 @@ def make_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("build", help="build the deduplicated corpus and splits")
     p.add_argument("--min-chars", type=int, default=500)
+    p.add_argument("--val-pct", type=int, default=1, help="percent of clusters held out for val")
+    p.add_argument("--test-pct", type=int, default=1, help="percent of clusters held out for test")
 
     p = sub.add_parser("format", help="convert parsed documents to SPDL text")
     p.add_argument("--limit", type=int)
@@ -75,6 +78,16 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=13)
 
     p = sub.add_parser("report", help="print corpus stats")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("eval-gen", help="generate eval questions from the corpus")
+    p.add_argument("--target", type=int, default=200)
+    p.add_argument("--per-doc", type=int, default=5)
+    p.add_argument("--out")
+
+    p = sub.add_parser("eval-score", help="score predictions against the eval set")
+    p.add_argument("--questions", default=str(config.EVALS / "questions.jsonl"))
+    p.add_argument("--predictions", required=True)
     p.add_argument("--json", action="store_true")
 
     p = sub.add_parser("pipeline", help="collect -> parse -> extract -> build -> format -> pack")
@@ -117,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "extract":
         extract_all(limit=args.limit)
     elif args.command == "build":
-        build(min_chars=args.min_chars)
+        build(min_chars=args.min_chars, val_pct=args.val_pct, test_pct=args.test_pct)
     elif args.command == "format":
         format_all(limit=args.limit, force=args.force, combine=args.combine)
     elif args.command == "pack":
@@ -128,6 +141,14 @@ def main(argv: list[str] | None = None) -> int:
         build_sft(max_pairs=args.max_pairs, seed=args.seed)
     elif args.command == "report":
         report(as_json=args.json)
+    elif args.command == "eval-gen":
+        generate_questions(target=args.target, per_doc=args.per_doc, out=args.out)
+    elif args.command == "eval-score":
+        score_predictions(
+            questions_path=args.questions,
+            predictions_path=args.predictions,
+            as_json=args.json,
+        )
     elif args.command == "pipeline":
         if args.manifest:
             collect(args.manifest, limit=args.limit)

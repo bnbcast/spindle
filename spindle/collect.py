@@ -46,15 +46,25 @@ def _robots_allowed(url: str) -> bool:
 
 
 def fetch_url(
-    url: str, *, timeout: int = 30, max_bytes: int = MAX_BYTES
+    url: str, *, timeout: int = 30, max_bytes: int = MAX_BYTES, attempts: int = 3
 ) -> tuple[bytes, str | None]:
-    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
-    with urlopen(request, timeout=timeout) as response:
-        content_type = response.headers.get_content_type()
-        data = response.read(max_bytes + 1)
-    if len(data) > max_bytes:
-        raise CollectError(f"document exceeds {max_bytes} bytes: {url}")
-    return data, content_type
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+            with urlopen(request, timeout=timeout) as response:
+                content_type = response.headers.get_content_type()
+                data = response.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise CollectError(f"document exceeds {max_bytes} bytes: {url}")
+            return data, content_type
+        except CollectError:
+            raise
+        except Exception as exc:  # network flakes: back off and retry
+            last_error = exc
+            if attempt + 1 < attempts:
+                time.sleep(2 * (attempt + 1))
+    raise CollectError(f"fetch failed after {attempts} attempts: {url}: {last_error}")
 
 
 def _local_path(origin: str) -> Path:

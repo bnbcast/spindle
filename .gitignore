@@ -15,5 +15,9 @@ build/
 # node (for the planned demo app)
 node_modules/
 
+# model artifacts
+models/
+reports/
+
 # env
 .env

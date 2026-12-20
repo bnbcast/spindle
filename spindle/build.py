@@ -10,14 +10,20 @@ from .store import Store
 from .util import now_iso, read_json_any, write_json, write_jsonl
 
 
-def _split_for(cluster: str) -> str:
+def _split_for(cluster: str, *, val_pct: int = 1, test_pct: int = 1) -> str:
     bucket = int(cluster[:8], 16) % 100
-    if bucket < 98:
+    if bucket < 100 - val_pct - test_pct:
         return "train"
-    return "val" if bucket == 98 else "test"
+    return "val" if bucket < 100 - test_pct else "test"
 
 
-def build(*, min_chars: int = 500, store: Store | None = None) -> dict:
+def build(
+    *,
+    min_chars: int = 500,
+    val_pct: int = 1,
+    test_pct: int = 1,
+    store: Store | None = None,
+) -> dict:
     store = store or Store()
     docs = []
     rejected: dict[str, str] = {}
@@ -49,7 +55,7 @@ def build(*, min_chars: int = 500, store: Store | None = None) -> dict:
                 entry=doc["entry"],
                 parsed=parsed,
                 cluster=row["cluster"],
-                split=_split_for(row["cluster"]),
+                split=_split_for(row["cluster"], val_pct=val_pct, test_pct=test_pct),
                 quality=quality(parsed.get("text", "")),
             )
         )

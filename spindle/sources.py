@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -201,13 +202,28 @@ def discover_archive(
         docs = response.get("docs") or []
         if not docs:
             return
+
+        def fetch_meta(item: dict) -> tuple[str, dict | None]:
+            identifier = item.get("identifier") or ""
+            if not identifier:
+                return "", None
+            try:
+                return identifier, _get_json(f"{ARCHIVE_BASE}/metadata/{identifier}", attempts=2)
+            except RuntimeError:
+                return identifier, None
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            metas = dict(pool.map(fetch_meta, docs))
+
         for item in docs:
             if emitted >= limit:
                 return
             identifier = item.get("identifier")
             if not identifier:
                 continue
-            meta = _get_json(f"{ARCHIVE_BASE}/metadata/{identifier}")
+            meta = metas.get(identifier)
+            if meta is None:
+                continue
             chosen = None
             for file in meta.get("files") or []:
                 name = file.get("name") or ""

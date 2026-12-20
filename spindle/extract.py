@@ -69,11 +69,12 @@ UNIT_MAP: dict[str, tuple[str, float | None, str, float]] = {
     "ft": ("length", 0.3048, "m", 0.6),
 }
 
-_SIGN = "+-−"
+_SIGN = "+\u2212-"  # hyphen last: inside a class, "+-−" would be a range!
 _NUM = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
 _NUM_SIGNED = rf"[{_SIGN}]?{_NUM}"
 _UNIT_ALT = "|".join(re.escape(unit) for unit in sorted(UNIT_MAP, key=len, reverse=True))
 _SPEC_RE = re.compile(
+    rf"(?<![\w/])"
     rf"(?P<low>{_NUM_SIGNED})"
     rf"(?:\s*(?:to|through|\.\.\.?|[-–−~])\s*(?P<high>{_NUM_SIGNED}))?"
     rf"\s*(?P<unit>{_UNIT_ALT})(?![A-Za-z0-9])"
